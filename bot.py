@@ -427,4 +427,68 @@ def reg_cmds(bot: USMCBuilderBot):
                 pass
 
         await i.channel.send(
-            f"✅ **USMC MARINE
+            f"✅ **USMC MARINES SERVER BUILD COMPLETE! (Semper Fidelis 🦅)**\n"
+            f"🎭 **USMC Roles & Dashed Dividers Created:** `{r_cnt}`\n"
+            f"📁 **Categories, Locked Channels & Squad Voice Comms Created:** `{c_cnt}`\n"
+            f"🔒 **Auto-Locked:** `MARSOC`, `Force Recon`, `Aviation Wing`, and `MP Battalion` each have their own private channel locked strictly to their unit role + HQMC!\n"
+            f"*(Make sure my Bot Role was dragged to the #1 top spot so all roles stacked in exact rank order!)*"
+        )
+
+    @bot.tree.command(name="build_usmc_roles", description="Create ONLY the 40+ USMC Roles & Dashed Dividers")
+    async def s_roles(i: discord.Interaction):
+        if not i.user.guild_permissions.administrator:
+            return await i.response.send_message("❌ Administrators only.", ephemeral=True)
+        await i.response.send_message("🎭 Creating all 40+ USMC ranks, units & dashed dividers... (~20s)")
+        _, r_cnt = await create_usmc_roles(i.guild)
+        await i.channel.send(f"✅ Created **`{r_cnt}`** USMC roles & dashed dividers!")
+
+    @bot.tree.command(name="build_usmc_channels", description="Create ONLY the 8 pre-locked USMC categories & channels (uses existing roles)")
+    async def s_chans(i: discord.Interaction):
+        if not i.user.guild_permissions.administrator:
+            return await i.response.send_message("❌ Administrators only.", ephemeral=True)
+        await i.response.send_message("📁 Creating all 8 pre-locked USMC categories & channels... (~20s)")
+        by_name = {r.name: r for r in i.guild.roles}
+        tiers: dict[str, list[discord.Role]] = {}
+        for name, _, _, tier, *_ in USMC_ROLES:
+            if name in by_name:
+                tiers.setdefault(tier, []).append(by_name[name])
+        c_cnt, _, _ = await create_usmc_channels(i.guild, tiers)
+        await i.channel.send(f"✅ Created **`{c_cnt}`** USMC categories & channels!")
+
+
+# =====================================================================
+# 4. MAIN ENTRYPOINT (24/7 + 429 AUTO-RETRY)
+# =====================================================================
+async def main():
+    global BOT_STATUS
+    await run_web()
+    asyncio.create_task(self_ping())
+    if not TOKEN:
+        BOT_STATUS = "MISSING BOT_TOKEN"
+        print("❌ ERROR: Add BOT_TOKEN in Environment Variables!")
+        while True:
+            await asyncio.sleep(3600)
+    w = 90
+    while True:
+        bot = USMCBuilderBot()
+        reg_cmds(bot)
+        try:
+            await bot.start(TOKEN)
+            break
+        except discord.HTTPException as e:
+            await bot.close()
+            if e.status == 429:
+                BOT_STATUS = f"429 wait {w}s"
+                await asyncio.sleep(w)
+                w = min(w + 60, 300)
+            else:
+                await asyncio.sleep(60)
+        except Exception as e:
+            await bot.close()
+            BOT_STATUS = f"Retry ({type(e).__name__})"
+            await asyncio.sleep(60)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
+    
